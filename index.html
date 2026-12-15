@@ -282,6 +282,11 @@
     <p class="hint" style="margin-bottom:10px">將全班名單打亂成一個順序（例如：上台報告順序）。</p>
     <button class="btn big" onclick="makeOrder()">🎲 產生隨機順序</button>
     <div class="order-list" id="orderResult" style="margin-top:16px"></div>
+    <div class="export-row hide" id="orderExport">
+      <button class="btn" onclick="downloadOrderCSV()">⬇️ 下載順序名單（CSV）</button>
+      <button class="btn gray" onclick="copyOrderTable()">📋 複製表格</button>
+      <span class="hint">CSV 可直接用 Excel 開啟；「複製表格」後可貼到 Google 試算表</span>
+    </div>
   </div>
 </section>
 
@@ -721,7 +726,40 @@ function makeOrder(){
   if(r.length===0){ alert("請先到「名單設定」建立名單。"); return; }
   const s=shuffle(r);
   $("orderResult").innerHTML=s.map((x,i)=>`<span class="chip">${i+1}. ${displayName(x)}</span>`).join("");
+  lastOrder=s;
+  $("orderExport").classList.remove("hide");
   beep(990,0.2);
+}
+/* ---- 隨機順序匯出 ---- */
+let lastOrder=[];
+function orderRows(){
+  const mode=document.querySelector('input[name=rosterMode]:checked').value;
+  const head=mode==="number"?"號碼":"姓名";
+  const map=mode==="number"?{}:getNumberMap();
+  const hasNum=lastOrder.some(x=>map[x]);
+  const header=hasNum?["順序","座號",head]:["順序",head];
+  const rows=lastOrder.map((x,i)=>hasNum?[i+1,map[x]||"",x]:[i+1,x]);
+  return [header,...rows];
+}
+function downloadOrderCSV(){
+  if(!lastOrder.length){ alert("請先按「產生隨機順序」。"); return; }
+  const esc=v=>/[",\n]/.test(String(v))?'"'+String(v).replace(/"/g,'""')+'"':String(v);
+  const csv=orderRows().map(r=>r.map(esc).join(",")).join("\r\n");
+  const blob=new Blob(["﻿"+csv],{type:"text/csv;charset=utf-8;"});
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download=`random-order_${stamp()}.csv`;
+  document.body.appendChild(a); a.click();
+  setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1000);
+  beep(1100,0.15); toast("已下載 "+a.download);
+}
+function copyOrderTable(){
+  if(!lastOrder.length){ alert("請先按「產生隨機順序」。"); return; }
+  const tsv=orderRows().map(r=>r.join("\t")).join("\n");
+  const done=()=>{ beep(1100,0.15); toast("已複製，可直接貼到試算表"); };
+  if(navigator.clipboard&&window.isSecureContext){
+    navigator.clipboard.writeText(tsv).then(done,()=>fallbackCopy(tsv,done));
+  }else{ fallbackCopy(tsv,done); }
 }
 
 /* ========== 互評分配 ========== */
