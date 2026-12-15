@@ -737,8 +737,15 @@ function orderRows(){
   const head=mode==="number"?"號碼":"姓名";
   const map=mode==="number"?{}:getNumberMap();
   const hasNum=lastOrder.some(x=>map[x]);
-  const header=hasNum?["順序","座號",head]:["順序",head];
-  const rows=lastOrder.map((x,i)=>hasNum?[i+1,map[x]||"",x]:[i+1,x]);
+  const header=mode==="number"?["座號","報告順序"]:hasNum?["座號","姓名","報告順序"]:["姓名","報告順序"];
+  // 依名單（座號）排序，方便對照每位同學的報告順序
+  const roster=getRoster();
+  const rows=lastOrder.map((x,i)=>hasNum?[map[x]||"",x,i+1]:[x,i+1])
+    .sort((a,b)=>{
+      const ka=hasNum?a[1]:a[0], kb=hasNum?b[1]:b[0];
+      if(hasNum&&a[0]!==b[0]) return (parseInt(a[0])||1e9)-(parseInt(b[0])||1e9);
+      return roster.indexOf(ka)-roster.indexOf(kb);
+    });
   return [header,...rows];
 }
 function downloadOrderCSV(){
